@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GBP/USD Trade Journal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#090b10;
+    --panel:#11151e;
+    --panel-2:#161b27;
+    --line:#232a3a;
+    --line-soft:#1b2130;
+    --text:#eef1f7;
+    --muted:#8b93a8;
+    --win:#33d485; --win-dim:#17301f;
+    --loss:#ff5f6b; --loss-dim:#331419;
+    --brand:#4d84ff; --brand-dim:#132145;
+    --short:#f2a83c; --short-dim:#3a2c11;
+    --be:#c9a6ff; --be-dim:#241d3d;
+    --tp1:#3cc9e2; --tp1-dim:#0f2e35;
+    --notrade:#8b93a8; --notrade-dim:#1a1f2b;
+    --radius:14px;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html{scroll-behavior:smooth;}
+  @media (prefers-reduced-motion: reduce){ html{scroll-behavior:auto;} *{animation-duration:.001ms !important; transition-duration:.001ms !important;} }
+  body{
+    background:
+      radial-gradient(1100px 550px at 10% -10%, #101a30 0%, transparent 60%),
+      radial-gradient(900px 500px at 100% 0%, #1a1220 0%, transparent 55%),
+      var(--bg);
+    color:var(--text); font-family:'Inter',sans-serif; line-height:1.5; min-height:100vh; padding-bottom:60px;
+  }
+  .mono{font-family:'JetBrains Mono',monospace;}
+  :focus-visible{outline:2px solid var(--brand); outline-offset:3px; border-radius:6px;}
+  button{font-family:inherit; color:inherit;}
+
+  /* NAV */
+  header.nav{
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    padding:16px 6vw; border-bottom:1px solid var(--line);
+    position:sticky; top:0; z-index:60; background:rgba(9,11,16,0.85); backdrop-filter:blur(10px);
+  }
+  .brand{display:flex; align-items:center; gap:10px; min-width:0;}
+  .brand-mark{
+    width:32px; height:32px; border-radius:9px; flex-shrink:0; position:relative;
+    background:linear-gradient(145deg,var(--brand),#1c3aa8);
+    display:flex; align-items:center; justify-content:center;
+    font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:0.62rem; color:#dbe6ff;
+  }
+  .brand-name{font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:1rem; white-space:nowrap;}
+  .brand-sub{font-size:0.65rem; color:var(--muted); font-family:'JetBrains Mono',monospace; letter-spacing:.5px;}
+  .ticker{
+    font-family:'JetBrains Mono',monospace; font-size:0.76rem; color:var(--muted);
+    display:flex; align-items:center; gap:8px; flex-shrink:0;
+  }
+  .ticker .dot{width:6px; height:6px; border-radius:50%; background:var(--win); animation:pulse 2s infinite;}
+  @keyframes pulse{0%,100%{opacity:1;} 50%{opacity:.3;}}
+
+  /* HERO / STATS */
+  .hero{max-width:1280px; margin:0 auto; padding:clamp(32px,6vw,56px) 6vw 20px; display:grid; grid-template-columns:1.15fr .85fr; gap:clamp(24px,4vw,44px); align-items:center;}
+  .eyebrow{display:inline-flex; align-items:center; gap:8px; font-family:'JetBrains Mono',monospace; font-size:.7rem; color:var(--brand); background:var(--brand-dim); border:1px solid #24408f; padding:6px 12px; border-radius:99px; letter-spacing:.6px; text-transform:uppercase; margin-bottom:18px;}
+  .eyebrow::before{content:"●"; font-size:.6rem;}
+  h1{font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:clamp(1.9rem,5vw,3rem); line-height:1.08; letter-spacing:-.5px; margin-bottom:14px;}
+  h1 .accent{background:linear-gradient(100deg,var(--brand),#9ec1ff); -webkit-background-clip:text; background-clip:text; color:transparent;}
+  .hero p.lead{color:var(--muted); font-size:clamp(.92rem,2vw,1rem); max-width:50ch; margin-bottom:24px;}
+
+  .stat-row{display:grid; grid-template-columns:repeat(4,1fr); gap:10px;}
+  .stat-chip{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px 14px;}
+  .stat-chip .sv{font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:1.25rem;}
+  .stat-chip .sl{font-size:.68rem; color:var(--muted); text-transform:uppercase; letter-spacing:.4px; font-family:'JetBrains Mono',monospace; margin-top:2px;}
+  .stat-chip.pos .sv{color:var(--win);}
+  .stat-chip.neg .sv{color:var(--loss);}
+
+  .curve-card{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:20px; position:relative; overflow:hidden;}
+  .curve-head{display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px;}
+  .curve-head .ct{font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:.92rem;}
+  .curve-head .cv{font-family:'JetBrains Mono',monospace; font-size:.82rem; color:var(--muted);}
+  svg#curveSvg{width:100%; height:140px; display:block;}
+  #curvePlaceholder{font-family:'JetBrains Mono',monospace; font-size:.78rem; color:var(--muted); text-align:center; padding:44px 10px;}
+
+  /* SECTIONS */
+  .section{max-width:1280px; margin:0 auto; padding:20px 6vw;}
+  .section-head{margin:20px 0 22px;}
+  .section-head h2{font-family:'Space Grotesk',sans-serif; font-size:clamp(1.3rem,3.4vw,1.7rem); font-weight:700; margin-bottom:6px;}
+  .section-head p{color:var(--muted); font-size:.9rem; max-width:60ch;}
+
+  /* NAVIGATOR */
+  .navigator{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:20px 22px; display:flex; align-items:center; gap:16px; flex-wrap:wrap;}
+  .nav-field{display:flex; flex-direction:column; gap:6px;}
+  .nav-field label{font-size:.68rem; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; font-family:'JetBrains Mono',monospace;}
+  select{
+    background:var(--panel-2); border:1px solid var(--line); color:var(--text); border-radius:9px;
+    padding:9px 12px; font-family:'Inter',sans-serif; font-weight:600; font-size:.9rem; cursor:pointer; min-width:130px;
+  }
+  select:hover{border-color:#3a4258;}
+  .nav-info{margin-left:auto; font-family:'JetBrains Mono',monospace; font-size:.8rem; color:var(--muted); text-align:right;}
+  .nav-info b{color:var(--text);}
+  #exportBtn{flex-shrink:0; white-space:nowrap;}
+
+  /* WEEK / DAY GRID */
+  .weeks{display:flex; flex-direction:column; gap:22px; margin-top:22px;}
+  .week-block .week-title{font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:.95rem; margin-bottom:10px; color:var(--text); display:flex; align-items:center; gap:8px;}
+  .week-title .wl{font-size:.68rem; color:var(--muted); font-family:'JetBrains Mono',monospace; font-weight:400;}
+  .day-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px;}
+  .day-card{
+    background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px; text-align:left;
+    cursor:pointer; transition:all .15s ease; display:flex; flex-direction:column; gap:6px; min-height:96px;
+  }
+  .day-card:hover{border-color:#3a4258; transform:translateY(-2px);}
+  .day-card.win{border-color:#1c4a30; background:linear-gradient(180deg,var(--win-dim),var(--panel) 70%);}
+  .day-card.loss{border-color:#4a1c22; background:linear-gradient(180deg,var(--loss-dim),var(--panel) 70%);}
+  .day-card.be{border-color:#4a3a70; background:linear-gradient(180deg,var(--be-dim),var(--panel) 70%);}
+  .day-card.tp1{border-color:#0e5866; background:linear-gradient(180deg,var(--tp1-dim),var(--panel) 70%);}
+  .day-card.notrade{border-color:var(--line); border-style:dashed; background:var(--notrade-dim);}
+  .day-card-top{display:flex; justify-content:space-between; align-items:center;}
+  .day-num{font-family:'JetBrains Mono',monospace; font-size:.72rem; color:var(--muted); text-transform:uppercase; letter-spacing:.4px;}
+  .day-pct{font-family:'JetBrains Mono',monospace; font-weight:700; font-size:.82rem; color:var(--muted);}
+  .day-card.win .day-pct{color:var(--win);}
+  .day-card.loss .day-pct{color:var(--loss);}
+  .day-card.be .day-pct{color:var(--be);}
+  .day-card.tp1 .day-pct{color:var(--tp1);}
+  .day-card.notrade .day-pct{color:var(--notrade);}
+  .day-meta{font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:.86rem;}
+  .day-desc{font-size:.76rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;}
+
+  /* MODAL */
+  .modal-backdrop{position:fixed; inset:0; background:rgba(5,6,10,0.7); backdrop-filter:blur(4px); z-index:100; display:flex; align-items:center; justify-content:center; padding:20px;}
+  .modal-backdrop[hidden]{display:none;}
+  .modal-card{background:var(--panel); border:1px solid var(--line); border-radius:18px; width:100%; max-width:440px; max-height:88vh; overflow-y:auto; box-shadow:0 24px 60px rgba(0,0,0,.5);}
+  .modal-head{display:flex; justify-content:space-between; align-items:flex-start; padding:20px 22px 8px;}
+  .modal-eyebrow{font-family:'JetBrains Mono',monospace; font-size:.68rem; color:var(--brand); letter-spacing:.5px; text-transform:uppercase; margin-bottom:4px;}
+  .modal-title{font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:1.15rem;}
+  .icon-btn{background:var(--panel-2); border:1px solid var(--line); width:30px; height:30px; border-radius:8px; cursor:pointer; font-size:.85rem; color:var(--muted); flex-shrink:0;}
+  .icon-btn:hover{color:var(--text); border-color:#3a4258;}
+  .modal-body{padding:6px 22px 4px;}
+  .field-label{font-size:.7rem; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; font-family:'JetBrains Mono',monospace; margin:16px 0 8px;}
+  .choice-row{display:flex; gap:10px;}
+  .choice-card{
+    flex:1; background:var(--panel-2); border:1px solid var(--line); border-radius:10px; padding:12px 14px;
+    cursor:pointer; transition:background .2s ease, border-color .2s ease, transform .15s ease; text-align:left;
+  }
+  .choice-card:active{transform:scale(.97);}
+  .choice-card:hover{border-color:#3a4258;}
+  .choice-card .ct-title{font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:.92rem;}
+  .choice-card .ct-sub{font-size:.74rem; color:var(--muted); margin-top:2px;}
+  .choice-card.sel-long{background:var(--brand-dim); border-color:#24408f;} .choice-card.sel-long .ct-title{color:var(--brand);}
+  .choice-card.sel-short{background:var(--short-dim); border-color:#4a3a17;} .choice-card.sel-short .ct-title{color:var(--short);}
+  .choice-card.sel-win{background:var(--win-dim); border-color:#1c4a30;} .choice-card.sel-win .ct-title{color:var(--win);}
+  .choice-card.sel-loss{background:var(--loss-dim); border-color:#4a1c22;} .choice-card.sel-loss .ct-title{color:var(--loss);}
+  .choice-card.sel-be{background:var(--be-dim); border-color:#4a3a70;} .choice-card.sel-be .ct-title{color:var(--be);}
+  .choice-card.sel-tp1{background:var(--tp1-dim); border-color:#0e5866;} .choice-card.sel-tp1 .ct-title{color:var(--tp1);}
+  .choice-card.sel-notrade{background:var(--notrade-dim); border-color:#3a4258;} .choice-card.sel-notrade .ct-title{color:var(--notrade);}
+  .result-grid{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  #pctPreview{margin-top:12px; text-align:center; font-family:'JetBrains Mono',monospace; font-weight:700; font-size:1.4rem; padding:12px; border-radius:12px; animation:pctPop .28s cubic-bezier(.2,.9,.3,1.2); transition:background .2s ease, color .2s ease, box-shadow .2s ease;}
+  @keyframes pctPop{ from{opacity:0; transform:translateY(-6px) scale(.94);} to{opacity:1; transform:translateY(0) scale(1);} }
+  #pctPreview.win{background:linear-gradient(135deg,#17301f,#0c1f14); color:var(--win); box-shadow:0 6px 20px -6px rgba(51,212,133,.35), inset 0 0 0 1px rgba(51,212,133,.15);}
+  #pctPreview.loss{background:linear-gradient(135deg,#331419,#22090d); color:var(--loss); box-shadow:0 6px 20px -6px rgba(255,95,107,.35), inset 0 0 0 1px rgba(255,95,107,.15);}
+  #pctPreview.be{background:linear-gradient(135deg,#241d3d,#161029); color:var(--be); box-shadow:0 6px 20px -6px rgba(201,166,255,.35), inset 0 0 0 1px rgba(201,166,255,.15);}
+  #pctPreview.tp1{background:linear-gradient(135deg,#0f2e35,#082024); color:var(--tp1); font-size:1rem; box-shadow:0 6px 20px -6px rgba(60,201,226,.35), inset 0 0 0 1px rgba(60,201,226,.15);}
+  #pctPreview.notrade{background:linear-gradient(135deg,#1a1f2b,#12151d); color:var(--notrade); font-size:1rem; box-shadow:inset 0 0 0 1px rgba(139,147,168,.15);}
+  #dirSection[hidden]{display:none;}
+  textarea{
+    width:100%; background:var(--panel-2); border:1px solid var(--line); border-radius:10px; color:var(--text);
+    padding:12px 14px; font-family:'Inter',sans-serif; font-size:.88rem; min-height:90px; resize:vertical;
+  }
+  textarea:hover{border-color:#3a4258;}
+  .modal-actions{display:flex; align-items:center; gap:10px; padding:18px 22px 22px;}
+  .btn{font-weight:600; font-size:.88rem; padding:11px 18px; border-radius:9px; border:1px solid transparent; cursor:pointer; transition:all .15s ease;}
+  .btn:hover{transform:translateY(-1px); filter:brightness(1.08);}
+  .btn-primary{background:var(--brand); color:#06101f;}
+  .btn-ghost{background:transparent; border-color:var(--line); color:var(--text);}
+  .btn-ghost:hover{border-color:#3a4258;}
+  .btn-danger{background:transparent; border-color:#4a1c22; color:var(--loss); font-size:.8rem; padding:9px 14px;}
+  .btn-danger:hover{background:var(--loss-dim);}
+
+  /* RECENT LOG */
+  .log-list{display:flex; flex-direction:column; gap:8px;}
+  .log-row{display:flex; align-items:center; gap:14px; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px 16px;}
+  .log-dot{width:9px; height:9px; border-radius:50%; flex-shrink:0;}
+  .log-dot.win{background:var(--win);} .log-dot.loss{background:var(--loss);}
+  .log-when{font-family:'JetBrains Mono',monospace; font-size:.74rem; color:var(--muted); width:120px; flex-shrink:0;}
+  .log-dir{font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:.84rem; width:70px; flex-shrink:0;}
+  .log-desc{color:var(--muted); font-size:.82rem; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .log-pct{font-family:'JetBrains Mono',monospace; font-weight:700; font-size:.84rem; flex-shrink:0;}
+  .log-pct.win{color:var(--win);} .log-pct.loss{color:var(--loss);}
+  #emptyLog{color:var(--muted); font-family:'JetBrains Mono',monospace; font-size:.85rem; padding:20px; text-align:center; background:var(--panel); border:1px solid var(--line); border-radius:12px;}
+
+  footer{max-width:1280px; margin:50px auto 0; padding:22px 6vw; border-top:1px solid var(--line); color:var(--muted); font-size:.76rem; display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px;}
+
+  @media (max-width:880px){
+    .hero{grid-template-columns:1fr;}
+    .stat-row{grid-template-columns:repeat(2,1fr);}
+  }
+  @media (max-width:640px){
+    .nav-info{margin-left:0; text-align:left;}
+    .navigator{flex-direction:column; align-items:stretch;}
+    .log-when{width:auto;}
+    .log-row{flex-wrap:wrap;}
+    footer{flex-direction:column;}
+  }
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="brand">
+    <div class="brand-mark">£$</div>
+    <div>
+      <div class="brand-name">GBP/USD Journal</div>
+      <div class="brand-sub">DAILY TRADE LOG</div>
+    </div>
+  </div>
+  <div class="ticker"><span class="dot"></span> GBP/USD · Cable</div>
+</header>
+
+<section class="hero">
+  <div>
+    <div class="eyebrow">Smart Journal · 1 Trade / Day</div>
+    <h1>GBP/USD <span class="accent">Trade Journal</span></h1>
+    <p class="lead">Din pe click karo — Long ya Short, Win ya Loss chuno, % apne aap calculate ho jaayega. Bas apni description khud likhni hai.</p>
+    <div class="stat-row">
+      <div class="stat-chip"><div class="sv mono" id="statTotal">0</div><div class="sl">Total Trades</div></div>
+      <div class="stat-chip"><div class="sv mono" id="statWinRate">—</div><div class="sl">Win Rate</div></div>
+      <div class="stat-chip" id="statNetChip"><div class="sv mono" id="statNet">0%</div><div class="sl">Net Return</div></div>
+      <div class="stat-chip"><div class="sv mono" id="statStreak">—</div><div class="sl">Streak</div></div>
+    </div>
+  </div>
+
+  <div class="curve-card">
+    <div class="curve-head"><span class="ct">Equity Curve</span><span class="cv mono" id="curveNet">0%</span></div>
+    <svg id="curveSvg" viewBox="0 0 300 140" hidden>
+      <polyline id="curveLine" fill="none" stroke="#4d84ff" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+      <polyline id="curveFill" fill="url(#curveGrad)" stroke="none"/>
+      <defs>
+        <linearGradient id="curveGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#4d84ff" stop-opacity="0.35"/>
+          <stop offset="100%" stop-color="#4d84ff" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+    </svg>
+    <div id="curvePlaceholder">Trades log karo — curve yahan ban na shuru hoga</div>
+  </div>
+</section>
+
+<section class="section" id="journal">
+  <div class="section-head">
+    <h2>Trade karo select</h2>
+    <p>Month choose karo — us month ke hisaab se weeks aur trading days (5 per week) apne aap ban jaayenge.</p>
+  </div>
+
+  <div class="navigator">
+    <div class="nav-field">
+      <label for="yearSelect">Year</label>
+      <select id="yearSelect"></select>
+    </div>
+    <div class="nav-field">
+      <label for="monthSelect">Month</label>
+      <select id="monthSelect"></select>
+    </div>
+    <div class="nav-info" id="navInfo">—</div>
+    <button class="btn btn-ghost" id="exportBtn" type="button">⬇ Export Month</button>
+  </div>
+
+  <div class="weeks" id="weeksContainer"></div>
+</section>
+
+<section class="section" id="recent">
+  <div class="section-head">
+    <h2>Recent trades</h2>
+    <p>Sabse latest logged trades yahan dikhte hain.</p>
+  </div>
+  <div class="log-list" id="logList"></div>
+</section>
+
+<footer>
+  <span>GBP/USD Trade Journal · sirf personal tracking ke liye, financial advice nahi.</span>
+  <span class="mono">Data is saved automatically as you log</span>
+</footer>
+
+<!-- MODAL -->
+<div class="modal-backdrop" id="modalBackdrop" hidden>
+  <div class="modal-card">
+    <div class="modal-head">
+      <div>
+        <div class="modal-eyebrow" id="modalEyebrow">WEEK 1 · DAY 1</div>
+        <div class="modal-title">Log Trade</div>
+      </div>
+      <button class="icon-btn" id="modalClose" aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="field-label">Result</div>
+      <div class="choice-row result-grid">
+        <button class="choice-card" id="resWin" type="button"><div class="ct-title">Win</div><div class="ct-sub">+3% ($150)</div></button>
+        <button class="choice-card" id="resLoss" type="button"><div class="ct-title">Loss</div><div class="ct-sub">-0.9% (-$45)</div></button>
+        <button class="choice-card" id="resBE" type="button"><div class="ct-title">BE</div><div class="ct-sub">+1.6% ($80)</div></button>
+        <button class="choice-card" id="resTP1" type="button"><div class="ct-title">Only TP1</div><div class="ct-sub">-0.3% (-$15)</div></button>
+        <button class="choice-card" id="resNoTrade" type="button"><div class="ct-title">No Trade</div><div class="ct-sub">0% ($0)</div></button>
+      </div>
+      <div id="pctPreview" hidden></div>
+      <div id="dirSection">
+        <div class="field-label">Direction</div>
+        <div class="choice-row">
+          <button class="choice-card" id="dirLong" type="button"><div class="ct-title">Long</div><div class="ct-sub">Buy</div></button>
+          <button class="choice-card" id="dirShort" type="button"><div class="ct-title">Short</div><div class="ct-sub">Sell</div></button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-danger" id="deleteBtn" hidden>Delete</button>
+      <div style="flex:1"></div>
+      <button class="btn btn-ghost" id="cancelBtn">Cancel</button>
+      <button class="btn btn-primary" id="saveBtn">Save Trade</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  /* ---------- storage wrapper (window.storage with localStorage fallback) ---------- */
+  async function sGet(key){
+    if(window.storage){ try{ const r = await window.storage.get(key,false); return r ? JSON.parse(r.value) : null; }catch(e){ return null; } }
+    try{ const v = localStorage.getItem(key); return v ? JSON.parse(v) : null; }catch(e){ return null; }
+  }
+  async function sSet(key,val){
+    if(window.storage){ try{ const r = await window.storage.set(key, JSON.stringify(val), false); return !!r; }catch(e){ return false; } }
+    try{ localStorage.setItem(key, JSON.stringify(val)); return true; }catch(e){ return false; }
+  }
+  async function sDelete(key){
+    if(window.storage){ try{ await window.storage.delete(key,false); return true; }catch(e){ return false; } }
+    try{ localStorage.removeItem(key); return true; }catch(e){ return false; }
+  }
+  async function sList(prefix){
+    if(window.storage){ try{ const r = await window.storage.list(prefix,false); return r ? r.keys : []; }catch(e){ return []; } }
+    try{ return Object.keys(localStorage).filter(k=>k.startsWith(prefix)); }catch(e){ return []; }
+  }
+
+  /* ---------- constants ---------- */
+  const MONTHS = [
+    {n:'01',l:'January'},{n:'02',l:'February'},{n:'03',l:'March'},{n:'04',l:'April'},
+    {n:'05',l:'May'},{n:'06',l:'June'},{n:'07',l:'July'},{n:'08',l:'August'},
+    {n:'09',l:'September'},{n:'10',l:'October'},{n:'11',l:'November'},{n:'12',l:'December'}
+  ];
+  const pad2 = n => String(n).padStart(2,'0');
+  const now = new Date();
+  const CUR_YEAR = now.getFullYear();
+  const YEARS = [CUR_YEAR-1, CUR_YEAR, CUR_YEAR+1];
+
+  const yearSelect = document.getElementById('yearSelect');
+  const monthSelect = document.getElementById('monthSelect');
+  const navInfo = document.getElementById('navInfo');
+  const weeksContainer = document.getElementById('weeksContainer');
+
+  YEARS.forEach(y=>{
+    const o = document.createElement('option'); o.value = y; o.textContent = y;
+    if(y === CUR_YEAR) o.selected = true;
+    yearSelect.appendChild(o);
+  });
+  MONTHS.forEach((m,i)=>{
+    const o = document.createElement('option'); o.value = m.n; o.textContent = m.l;
+    if(i === now.getMonth()) o.selected = true;
+    monthSelect.appendChild(o);
+  });
+
+  function daysInMonth(year, monthNum){ return new Date(year, monthNum, 0).getDate(); }
+  function weeksInMonth(year, monthNum){ return 4; }
+  function tradeKey(year, monthNum, week, day){ return `trade-${year}-${pad2(monthNum)}-w${week}-d${day}`; }
+
+  /* ---------- render month grid ---------- */
+  async function renderMonthGrid(){
+    const year = parseInt(yearSelect.value);
+    const monthNum = parseInt(monthSelect.value);
+    const dim = daysInMonth(year, monthNum);
+    const wim = weeksInMonth(year, monthNum);
+    const monthLabel = MONTHS[monthNum-1].l;
+    navInfo.innerHTML = `<b>${monthLabel} ${year}</b> · ${wim} weeks · 5 trading days/week`;
+
+    weeksContainer.innerHTML = '';
+    for(let w=1; w<=wim; w++){
+      const block = document.createElement('div');
+      block.className = 'week-block';
+      block.innerHTML = `<div class="week-title">Week ${w} <span class="wl">· Mon–Fri</span></div>
+                          <div class="day-grid" data-week="${w}"></div>`;
+      weeksContainer.appendChild(block);
+      const grid = block.querySelector('.day-grid');
+      for(let d=1; d<=5; d++){
+        const key = tradeKey(year, monthNum, w, d);
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'day-card';
+        card.dataset.key = key;
+        card.dataset.week = w;
+        card.dataset.day = d;
+        card.innerHTML = `<div class="day-card-top"><span class="day-num">Day ${d}</span><span class="day-pct">+</span></div>
+                           <div class="day-meta">Log trade</div>
+                           <div class="day-desc"></div>`;
+        card.addEventListener('click', ()=> openModal(key, year, monthNum, w, d, monthLabel));
+        grid.appendChild(card);
+
+        sGet(key).then(data=>{ if(data) fillDayCard(card, data); });
+      }
+    }
+  }
+
+  const RESULT_LABEL = { win:'Win', loss:'Loss', be:'BE', tp1:'Only TP1', notrade:'No Trade' };
+  const DIR_LABEL = { long:'Long', short:'Short' };
+
+  function fillDayCard(card, data){
+    card.classList.remove('win','loss','be','tp1','notrade');
+    card.classList.add(data.result);
+    card.querySelector('.day-pct').textContent = (data.pct > 0 ? '+' : '') + data.pct + '%';
+    const meta = data.result === 'notrade'
+      ? 'No Trade'
+      : DIR_LABEL[data.dir] + ' · ' + RESULT_LABEL[data.result];
+    card.querySelector('.day-meta').textContent = meta;
+    card.querySelector('.day-desc').textContent = data.desc || '';
+  }
+
+  yearSelect.addEventListener('change', renderMonthGrid);
+  monthSelect.addEventListener('change', renderMonthGrid);
+
+  /* ---------- export month as CSV ---------- */
+  function csvEscape(val){
+    const s = String(val ?? '');
+    if(/[",\n]/.test(s)) return '"' + s.replace(/"/g,'""') + '"';
+    return s;
+  }
+
+  document.getElementById('exportBtn').addEventListener('click', async ()=>{
+    const year = parseInt(yearSelect.value);
+    const monthNum = parseInt(monthSelect.value);
+    const monthLabel = MONTHS[monthNum-1].l;
+    const prefix = `trade-${year}-${pad2(monthNum)}-`;
+
+    const keys = await sList(prefix);
+    const rows = [];
+    for(const k of keys){
+      const v = await sGet(k);
+      if(!v) continue;
+      const parts = k.split('-'); // trade-YYYY-MM-wW-dD
+      rows.push({ week: parts[3].slice(1), day: parts[4].slice(1), ...v });
+    }
+
+    if(rows.length === 0){
+      alert(`${monthLabel} ${year} mein abhi koi trade logged nahi hai.`);
+      return;
+    }
+
+    rows.sort((a,b)=> (a.week - b.week) || (a.day - b.day));
+
+    const header = ['Year','Month','Week','Day','Direction','Result','PnL %','Description'];
+    const lines = [header.join(',')];
+    rows.forEach(r=>{
+      lines.push([
+        year, monthLabel, 'Week ' + r.week, 'Day ' + r.day,
+        r.dir === 'long' ? 'Long' : 'Short',
+        r.result === 'win' ? 'Win' : 'Loss',
+        (r.pct > 0 ? '+' : '') + r.pct + '%',
+        csvEscape(r.desc)
+      ].join(','));
+    });
+
+    const netPct = rows.reduce((s,r)=> s + r.pct, 0);
+    lines.push('');
+    lines.push(`Net Return,,,,,,${(netPct>0?'+':'')}${netPct}%,`);
+
+    const csv = lines.join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `GBPUSD-Journal-${monthLabel}-${year}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  });
+
+  /* ---------- modal ---------- */
+  const backdrop = document.getElementById('modalBackdrop');
+  const modalEyebrow = document.getElementById('modalEyebrow');
+  const dirLong = document.getElementById('dirLong');
+  const dirShort = document.getElementById('dirShort');
+  const dirSection = document.getElementById('dirSection');
+  const resWin = document.getElementById('resWin');
+  const resLoss = document.getElementById('resLoss');
+  const resBE = document.getElementById('resBE');
+  const resTP1 = document.getElementById('resTP1');
+  const resNoTrade = document.getElementById('resNoTrade');
+  const pctPreview = document.getElementById('pctPreview');
+  const PCT_MAP = { win:3, loss:-0.9, be:1.6, tp1:-0.3, notrade:0 };
+  const saveBtn = document.getElementById('saveBtn');
+  const cancelBtn = document.getElementById('cancelBtn');
+  const deleteBtn = document.getElementById('deleteBtn');
+  const modalClose = document.getElementById('modalClose');
+
+  let modalState = { key:null, dir:null, result:null, activeCard:null };
+
+  async function openModal(key, year, monthNum, week, day, monthLabel){
+    modalState = { key, dir:null, result:null, activeCard: document.querySelector(`.day-card[data-key="${key}"]`) };
+    modalEyebrow.textContent = `${monthLabel.toUpperCase()} ${year} · WEEK ${week} · DAY ${day}`;
+    resetChoiceUI();
+    deleteBtn.hidden = true;
+
+    const existing = await sGet(key);
+    if(existing){
+      modalState.dir = existing.dir;
+      modalState.result = existing.result;
+      applyChoiceUI();
+      deleteBtn.hidden = false;
+    }
+    backdrop.hidden = false;
+  }
+  function closeModal(){ backdrop.hidden = true; }
+
+  function resetChoiceUI(){
+    dirLong.classList.remove('sel-long'); dirShort.classList.remove('sel-short');
+    resWin.classList.remove('sel-win'); resLoss.classList.remove('sel-loss');
+    resBE.classList.remove('sel-be'); resTP1.classList.remove('sel-tp1'); resNoTrade.classList.remove('sel-notrade');
+    pctPreview.hidden = true; pctPreview.className = '';
+    dirSection.hidden = false;
+  }
+  function applyChoiceUI(){
+    resetChoiceUI();
+    if(modalState.dir === 'long') dirLong.classList.add('sel-long');
+    if(modalState.dir === 'short') dirShort.classList.add('sel-short');
+
+    if(modalState.result){
+      const btnMap = { win:resWin, loss:resLoss, be:resBE, tp1:resTP1, notrade:resNoTrade };
+      btnMap[modalState.result].classList.add('sel-' + modalState.result);
+    }
+    dirSection.hidden = (modalState.result === 'notrade');
+  }
+
+  dirLong.addEventListener('click', ()=>{ modalState.dir='long'; applyChoiceUI(); });
+  dirShort.addEventListener('click', ()=>{ modalState.dir='short'; applyChoiceUI(); });
+  resWin.addEventListener('click', ()=>{ modalState.result='win'; applyChoiceUI(); });
+  resLoss.addEventListener('click', ()=>{ modalState.result='loss'; applyChoiceUI(); });
+  resBE.addEventListener('click', ()=>{ modalState.result='be'; applyChoiceUI(); });
+  resTP1.addEventListener('click', ()=>{ modalState.result='tp1'; applyChoiceUI(); });
+  resNoTrade.addEventListener('click', ()=>{ modalState.result='notrade'; modalState.dir=null; applyChoiceUI(); });
+
+  modalClose.addEventListener('click', closeModal);
+  cancelBtn.addEventListener('click', closeModal);
+  backdrop.addEventListener('click', (e)=>{ if(e.target === backdrop) closeModal(); });
+
+  saveBtn.addEventListener('click', async ()=>{
+    if(!modalState.result){
+      alert('Result select karo.');
+      return;
+    }
+    if(modalState.result !== 'notrade' && !modalState.dir){
+      alert('Direction select karo.');
+      return;
+    }
+    const pct = PCT_MAP[modalState.result];
+    const dir = modalState.result === 'notrade' ? 'none' : modalState.dir;
+    const data = { dir, result: modalState.result, pct, desc: '', ts: Date.now() };
+    await sSet(modalState.key, data);
+    if(modalState.activeCard) fillDayCard(modalState.activeCard, data);
+    closeModal();
+    refreshStats();
+  });
+
+  deleteBtn.addEventListener('click', async ()=>{
+    await sDelete(modalState.key);
+    if(modalState.activeCard){
+      modalState.activeCard.classList.remove('win','loss','be','tp1','notrade');
+      modalState.activeCard.querySelector('.day-pct').textContent = '+';
+      modalState.activeCard.querySelector('.day-meta').textContent = 'Log trade';
+      modalState.activeCard.querySelector('.day-desc').textContent = '';
+    }
+    closeModal();
+    refreshStats();
+  });
+
+  /* ---------- stats + equity curve + recent log ---------- */
+  async function refreshStats(){
+    const keys = await sList('trade-');
+    const entries = [];
+    for(const k of keys){
+      const v = await sGet(k);
+      if(v) entries.push({ key:k, ...v });
+    }
+    entries.sort((a,b)=> a.key.localeCompare(b.key));
+
+    const tradeEntries = entries.filter(e=> e.result !== 'notrade'); // excludes "no trade" days
+    const total = tradeEntries.length;
+    const wins = tradeEntries.filter(e=> e.result === 'win').length;
+    const losses = tradeEntries.filter(e=> e.result === 'loss').length;
+    const net = entries.reduce((s,e)=> s + e.pct, 0);
+    const winRate = (wins + losses) ? Math.round((wins/(wins+losses))*100) : null;
+
+    document.getElementById('statTotal').textContent = total;
+    document.getElementById('statWinRate').textContent = winRate !== null ? winRate + '%' : '—';
+    const netEl = document.getElementById('statNet');
+    netEl.textContent = (net > 0 ? '+' : '') + net.toFixed(0) + '%';
+    document.getElementById('statNetChip').className = 'stat-chip' + (net > 0 ? ' pos' : net < 0 ? ' neg' : '');
+    document.getElementById('curveNet').textContent = (net > 0 ? '+' : '') + net.toFixed(0) + '%';
+
+    // streak: consecutive same result from most recent (win/loss/BE trades only)
+    let streak = 0, streakType = null;
+    for(let i = tradeEntries.length - 1; i >= 0; i--){
+      if(streakType === null){ streakType = tradeEntries[i].result; streak = 1; }
+      else if(tradeEntries[i].result === streakType){ streak++; }
+      else break;
+    }
+    const streakSuffix = { win:'W', loss:'L', be:'BE' };
+    document.getElementById('statStreak').textContent = total ? streak + (streakSuffix[streakType] || '') : '—';
+
+    // equity curve
+    const curveSvg = document.getElementById('curveSvg');
+    const curvePlaceholder = document.getElementById('curvePlaceholder');
+    if(entries.length >= 2){
+      let cum = 0;
+      const points = entries.map((e,i)=>{ cum += e.pct; return {x:i, y:cum}; });
+      const maxY = Math.max(...points.map(p=>p.y), 0);
+      const minY = Math.min(...points.map(p=>p.y), 0);
+      const range = (maxY - minY) || 1;
+      const w = 300, h = 140, pad = 8;
+      const line = points.map(p=>{
+        const x = pad + (p.x/(points.length-1)) * (w - pad*2);
+        const y = h - pad - ((p.y - minY)/range) * (h - pad*2);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(' ');
+      const fill = `${pad},${h-pad} ` + line + ` ${w-pad},${h-pad}`;
+      document.getElementById('curveLine').setAttribute('points', line);
+      document.getElementById('curveFill').setAttribute('points', fill);
+      curveSvg.hidden = false;
+      curvePlaceholder.hidden = true;
+    } else {
+      curveSvg.hidden = true;
+      curvePlaceholder.hidden = false;
+    }
+
+    // recent log
+    const logList = document.getElementById('logList');
+    const recent = entries.slice(-8).reverse();
+    if(recent.length === 0){
+      logList.innerHTML = '';
+      logList.insertAdjacentHTML('beforeend', '<div id="emptyLog">Abhi tak koi trade log nahi hua — upar month select karke shuru karo</div>');
+    } else {
+      logList.innerHTML = recent.map(e=>{
+        const parts = e.key.split('-'); // trade-YYYY-MM-wW-dD
+        const when = `${parts[1]} ${MONTHS[parseInt(parts[2])-1].l.slice(0,3)} W${parts[3].slice(1)}D${parts[4].slice(1)}`;
+        return `<div class="log-row">
+          <span class="log-dot ${e.result}"></span>
+          <span class="log-when mono">${when}</span>
+          <span class="log-dir">${e.dir === 'long' ? 'Long' : 'Short'}</span>
+          <span class="log-desc">${e.desc ? e.desc.replace(/</g,'&lt;') : '—'}</span>
+          <span class="log-pct ${e.result} mono">${e.pct > 0 ? '+' : ''}${e.pct}%</span>
+        </div>`;
+      }).join('');
+    }
+  }
+
+  /* ---------- init ---------- */
+  renderMonthGrid();
+  refreshStats();
+</script>
+</body>
+</html>
